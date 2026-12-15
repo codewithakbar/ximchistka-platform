@@ -1,0 +1,6 @@
+{
+  "framework": "nextjs",
+  "installCommand": "npm ci --ignore-scripts && npm run generate -w @ximchistka/database",
+  "buildCommand": "npm run build -w @ximchistka/shared && npm run build -w @ximchistka/crm",
+  "outputDirectory": "apps/crm/.next"
+}
