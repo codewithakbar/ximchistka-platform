@@ -1,0 +1,29 @@
+# Free stack: Render Web Service (Docker) + external Neon Postgres
+# Create Neon DB first, then set DATABASE_URL in the Render dashboard.
+services:
+  - type: web
+    name: cleanway-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SMS_PROVIDER
+        value: mock
+      - key: TELEGRAM_BOT_MODE
+        value: polling
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_ADMIN_CHAT_ID
+        sync: false

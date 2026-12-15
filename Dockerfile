@@ -29,4 +29,6 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app /app
 EXPOSE 3001
-CMD ["node", "apps/api/dist/main.js"]
+# Idempotent schema + seed (upserts) before listen — works on Render free without release hooks
+CMD ["sh", "-c", "npx prisma db push --schema packages/database/prisma/schema.prisma && npx tsx packages/database/prisma/seed.ts && node apps/api/dist/main.js"]
+
