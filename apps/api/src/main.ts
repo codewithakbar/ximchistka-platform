@@ -27,7 +27,8 @@ async function bootstrap() {
     origin: !corsOrigins || corsOrigins === '*' ? true : corsOrigins.split(','),
     credentials: true,
   });
-  const port = process.env.API_PORT ?? 3001;
+  // Railway/Render inject PORT; local/dev still use API_PORT
+  const port = process.env.PORT ?? process.env.API_PORT ?? 3001;
   await app.listen(port);
   console.log(`API running on http://localhost:${port}/api/v1`);
 }

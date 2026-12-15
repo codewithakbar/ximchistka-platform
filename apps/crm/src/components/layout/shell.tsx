@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Sidebar } from './sidebar';
 import { Topbar } from './topbar';
 import { DemoExpiredLock, DemoExpiredContext } from './demo-expired-lock';
+import { ShellChromeProvider, useShellChromeState } from './shell-title';
 import { api, clearAuth, ensureValidSession, getToken, getUser, updateStoredUser } from '@/lib/api';
 import { canAccessRoute } from '@/lib/roles';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,23 +13,43 @@ import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { PLATFORM_DASHBOARD_URL } from '@/lib/platform';
 
+function titleFromPath(pathname: string, t: (key: string, fallback?: string) => string) {
+  if (pathname.startsWith('/orders/new')) return t('orders.pos.title', 'POS');
+  if (/^\/orders\/[^/]+\/receipt/.test(pathname)) return t('orderDetail.receipt', 'Chek');
+  if (/^\/orders\/[^/]+/.test(pathname)) return t('orderDetail.title', 'Buyurtma');
+  if (/^\/branches\/[^/]+/.test(pathname)) return t('branches.title', 'Filiallar');
+  if (/^\/customers\/[^/]+/.test(pathname)) return t('customers.title', 'Mijozlar');
+  if (pathname.startsWith('/dashboard')) return t('dash.title', 'Boshqaruv');
+  if (pathname.startsWith('/orders')) return t('orders.title', 'Buyurtmalar');
+  if (pathname.startsWith('/branches')) return t('branches.title', 'Filiallar');
+  if (pathname.startsWith('/services')) return t('services.title', 'Xizmatlar');
+  if (pathname.startsWith('/customers')) return t('customers.title', 'Mijozlar');
+  if (pathname.startsWith('/courier')) return t('courier.title', 'Kuryer');
+  if (pathname.startsWith('/reports')) return t('reports.title', 'Hisobotlar');
+  if (pathname.startsWith('/expenses')) return t('expenses.title', 'Xarajatlar');
+  if (pathname.startsWith('/staff')) return t('staff.title', 'Xodimlar');
+  if (pathname.startsWith('/settings')) return t('settings.title', 'Sozlamalar');
+  if (pathname.startsWith('/help')) return t('help.title', 'Yordam');
+  return 'CleanWay CRM';
+}
 
-export function AppShell({
-  title,
-  children,
-  flush = false,
-}: {
-  title: string;
-  children: React.ReactNode;
-  flush?: boolean;
-}) {
+function AppShellFrame({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useI18n();
+  const { title: overrideTitle, flush } = useShellChromeState();
   const [ready, setReady] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [demoExpired, setDemoExpired] = useState(false);
   const [demoLockOpen, setDemoLockOpen] = useState(false);
+  const sessionRole = useRef<string | null>(null);
+
+  const title = useMemo(
+    () => overrideTitle ?? titleFromPath(pathname, t),
+    [overrideTitle, pathname, t],
+  );
+
+  const isReceipt = pathname.includes('/receipt');
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -52,6 +73,7 @@ export function AppShell({
 
     async function init() {
       if (!getToken()) {
+        clearAuth();
         router.replace('/login');
         return;
       }
@@ -60,29 +82,20 @@ export function AppShell({
       if (cancelled) return;
 
       if (!valid) {
+        clearAuth();
         router.replace('/login');
         return;
       }
 
       const user = getUser<{ role?: string }>();
 
-      // Platforma admin CRM marshrutlariga kira olmaydi — admin panelga yo'naltiramiz
       if (user?.role === 'platform_admin') {
         clearAuth();
         window.location.href = PLATFORM_DASHBOARD_URL;
         return;
       }
 
-      if (user?.role && !canAccessRoute(user.role, pathname)) {
-        if (pathname !== '/dashboard') {
-          router.replace('/dashboard');
-          return;
-        }
-        // Dashboard ham yopiq (noma'lum rol) — qayta login
-        clearAuth();
-        router.replace('/login');
-        return;
-      }
+      sessionRole.current = user?.role ?? null;
 
       try {
         const p = await api<{
@@ -106,13 +119,25 @@ export function AppShell({
       setReady(true);
     }
 
-    setReady(false);
-    init();
-
+    void init();
     return () => {
       cancelled = true;
     };
-  }, [router, pathname]);
+  }, [router]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const role = sessionRole.current ?? getUser<{ role?: string }>()?.role;
+    if (!role) return;
+    if (!canAccessRoute(role, pathname)) {
+      if (pathname !== '/dashboard') {
+        router.replace('/dashboard');
+      } else {
+        clearAuth();
+        router.replace('/login');
+      }
+    }
+  }, [ready, pathname, router]);
 
   if (!ready) {
     return (
@@ -126,33 +151,47 @@ export function AppShell({
     );
   }
 
+  // Chek sahifasi — shell chrome siz (print uchun)
+  if (isReceipt) {
+    return <>{children}</>;
+  }
+
   return (
     <DemoExpiredContext.Provider value={demoExpired}>
-    <div className="flex h-screen overflow-hidden bg-background">
-      <Sidebar mobileOpen={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
-      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-        <Topbar
-          title={title}
-          onMenuClick={() => setMobileNavOpen(true)}
-          demoExpired={demoExpired}
-        />
-        {demoLockOpen && <DemoExpiredLock onClose={() => setDemoLockOpen(false)} />}
-        <main
-          className={cn(
-            'flex-1 animate-fade-in',
-            flush ? 'overflow-hidden' : 'overflow-y-auto scrollbar-thin',
-          )}
-        >
-          <div
+      <div className="flex h-screen overflow-hidden bg-background">
+        <Sidebar mobileOpen={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
+        <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+          <Topbar
+            title={title}
+            onMenuClick={() => setMobileNavOpen(true)}
+            demoExpired={demoExpired}
+          />
+          {demoLockOpen && <DemoExpiredLock onClose={() => setDemoLockOpen(false)} />}
+          <main
             className={cn(
-              flush ? 'h-full' : 'mx-auto max-w-7xl px-4 sm:px-6 py-4 sm:py-6',
+              'flex-1 animate-fade-in',
+              flush ? 'overflow-hidden' : 'overflow-y-auto scrollbar-thin',
             )}
           >
-            {children}
-          </div>
-        </main>
+            <div
+              className={cn(
+                flush ? 'h-full' : 'mx-auto max-w-7xl px-4 sm:px-6 py-4 sm:py-6',
+              )}
+            >
+              {children}
+            </div>
+          </main>
+        </div>
       </div>
-    </div>
     </DemoExpiredContext.Provider>
+  );
+}
+
+/** Layout uchun: sidebar bir marta mount bo'ladi, sahifalar orasida saqlanadi. */
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <ShellChromeProvider>
+      <AppShellFrame>{children}</AppShellFrame>
+    </ShellChromeProvider>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Layers, LogOut, LayoutDashboard, Settings } from 'lucide-react';
@@ -18,29 +18,50 @@ export function MerchantShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
+  const authed = useRef(false);
   const user = getUser<{ fullName?: string }>();
 
   useEffect(() => {
+    let cancelled = false;
+
     async function init() {
       if (!getToken()) {
+        clearAuth();
         router.replace('/login');
         return;
       }
+
       const u = getUser<{ role?: string }>();
       if (u?.role !== 'platform_admin') {
         clearAuth();
         router.replace('/login');
         return;
       }
+
+      // Allaqachon autentifikatsiya qilingan — har navigatsiyada qayta
+      // yuklanmasin (aks holda UI "qotib" ko'rinadi).
+      if (authed.current) {
+        if (!cancelled) setReady(true);
+        return;
+      }
+
       const valid = await ensureValidSession();
+      if (cancelled) return;
+
       if (!valid) {
+        clearAuth();
         router.replace('/login');
         return;
       }
+
+      authed.current = true;
       setReady(true);
     }
-    setReady(false);
-    init();
+
+    void init();
+    return () => {
+      cancelled = true;
+    };
   }, [router, pathname]);
 
   if (!ready) {
@@ -90,6 +111,7 @@ export function MerchantShell({ children }: { children: React.ReactNode }) {
             variant="outline"
             className="w-full justify-start"
             onClick={() => {
+              authed.current = false;
               clearAuth();
               router.push('/login');
             }}

@@ -38,11 +38,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       }
       if (isDemoPeriodExpired(org)) {
         demoExpired = true;
+        // Har so'rovda DB update qilmaslik — so'rovlar navbatini bloklamaslik uchun
         if (org.plan === OrganizationPlan.demo) {
-          await this.prisma.organization.update({
-            where: { id: org.id },
-            data: { plan: OrganizationPlan.expired },
-          });
+          void this.prisma.organization
+            .update({
+              where: { id: org.id },
+              data: { plan: OrganizationPlan.expired },
+            })
+            .catch(() => undefined);
         }
       }
     }

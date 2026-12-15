@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Layers, Lock, Phone } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, saveAuth, getUser } from '@/lib/api';
+import { api, clearAuth, ensureValidSession, getToken, getUser, saveAuth } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { PhoneInput } from '@/components/ui/phone-input';
@@ -29,12 +29,13 @@ export default function LoginPage() {
         body: JSON.stringify({ phone, password }),
       });
       if (data.user.role !== 'platform_admin') {
+        clearAuth();
         toast.error('Faqat platforma adminlari kirishi mumkin');
         return;
       }
       saveAuth(data);
       toast.success(`Xush kelibsiz, ${data.user.fullName ?? 'Admin'}!`);
-      router.push('/dashboard');
+      router.replace('/dashboard');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Xatolik');
     } finally {
@@ -43,9 +44,25 @@ export default function LoginPage() {
   }
 
   useEffect(() => {
-    if (getUser<{ role?: string }>()?.role === 'platform_admin') {
-      router.replace('/dashboard');
+    let cancelled = false;
+    async function redirectIfSessionValid() {
+      // Faqat yaroqli token bo'lsa dashboardga o'tkazamiz — aks holda
+      // user localStorage da qolib, login↔dashboard loop bo'lardi.
+      if (!getToken() || getUser<{ role?: string }>()?.role !== 'platform_admin') {
+        return;
+      }
+      const valid = await ensureValidSession();
+      if (cancelled) return;
+      if (valid) {
+        router.replace('/dashboard');
+      } else {
+        clearAuth();
+      }
     }
+    void redirectIfSessionValid();
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   return (

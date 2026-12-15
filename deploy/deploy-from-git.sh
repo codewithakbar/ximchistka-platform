@@ -2,7 +2,7 @@
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/home/ubuntu/ximchistka-platform}"
-BRANCH="${DEPLOY_BRANCH:-cursor/crm-demo-expiry-banner}"
+BRANCH="${DEPLOY_BRANCH:-main}"
 
 cd "$APP_DIR"
 

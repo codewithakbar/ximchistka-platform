@@ -49,16 +49,21 @@ export default function DashboardPage() {
 
   async function load() {
     setOrgs(null);
-    const [list, dash] = await Promise.all([
-      api<Org[]>('/platform/organizations'),
-      api<Stats>('/platform/dashboard'),
-    ]);
-    setOrgs(list);
-    setStats(dash);
+    try {
+      const [list, dash] = await Promise.all([
+        api<Org[]>('/platform/organizations'),
+        api<Stats>('/platform/dashboard'),
+      ]);
+      setOrgs(list);
+      setStats(dash);
+    } catch {
+      setOrgs([]);
+      setStats(null);
+    }
   }
 
   useEffect(() => {
-    load();
+    void load();
   }, []);
 
   return (

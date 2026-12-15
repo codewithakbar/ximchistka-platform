@@ -1,0 +1,9 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+healthcheckPath = "/api/v1/health"
+healthcheckTimeout = 100
+restartPolicyType = "ON_FAILURE"
+releaseCommand = "npx prisma db push --schema packages/database/prisma/schema.prisma && npx tsx packages/database/prisma/seed.ts"
