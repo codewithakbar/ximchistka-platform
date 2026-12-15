@@ -16,4 +16,7 @@ apps/merchant/src
 apps/merchant/public
 apps/client-web/src
 apps/client-web/public
-apps/mobile
+apps/mobile/src
+apps/mobile/app
+apps/mobile/assets
+apps/mobile/.expo
